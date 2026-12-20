@@ -1,0 +1,65 @@
+services:
+  test-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tribunal_test
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d tribunal_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [test-data]
+    profiles: [verify]
+
+  backend-test:
+    build:
+      context: ./backend
+      target: test
+    command: ["sh", "-ec", "ruff check --no-cache . && ruff format --check --no-cache . && mypy --cache-dir /tmp/mypy tribunal migrations tests && pytest -p no:cacheprovider -q"]
+    environment:
+      TRIBUNAL_TEST_DATABASE_URL: postgresql+psycopg://postgres@test-db/tribunal_test
+    depends_on:
+      test-db:
+        condition: service_healthy
+    networks: [test-data]
+    profiles: [verify]
+
+  frontend-test:
+    build:
+      context: ./frontend
+      target: build
+    command: ["sh", "-ec", "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build"]
+    network_mode: none
+    profiles: [verify]
+
+  benchmark-test:
+    build:
+      context: ./benchmark
+    environment:
+      BENCHMARK_DATABASE_URL: postgresql://postgres@test-db/tribunal_test
+    depends_on:
+      test-db:
+        condition: service_healthy
+    networks: [test-data]
+    profiles: [verify]
+
+  browser-test:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.browser
+    network_mode: service:frontend
+    environment:
+      TRIBUNAL_BROWSER_URL: http://localhost:3000
+    depends_on:
+      frontend:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+    profiles: [verify]
+
+networks:
+  test-data:
+    internal: true

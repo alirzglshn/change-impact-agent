@@ -1,0 +1,16 @@
+.env
+*.local
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+benchmark/generated/
+*.tsbuildinfo
+.env.*

@@ -1,0 +1,55 @@
+stages: [checks, browser]
+
+backend:
+  stage: checks
+  image: python:3.12-slim
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_DB: tribunal_test
+    POSTGRES_HOST_AUTH_METHOD: trust
+    TRIBUNAL_TEST_DATABASE_URL: postgresql+psycopg://postgres@postgres/tribunal_test
+  script:
+    - cd backend
+    - pip install -r requirements-dev.txt
+    - ruff check .
+    - ruff format --check .
+    - mypy tribunal migrations tests
+    - pytest -q
+
+frontend:
+  stage: checks
+  image: node:22-alpine
+  script:
+    - cd frontend
+    - npm ci
+    - npm run format:check
+    - npm run lint
+    - npm run typecheck
+    - npm test
+    - npm run build
+
+.compose:
+  image: docker:28-cli
+  services:
+    - name: docker:28-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  after_script:
+    - docker compose -f compose.yaml -f compose.verify.yaml --profile verify down --volumes
+
+benchmark:
+  extends: .compose
+  stage: checks
+  script:
+    - docker compose -f compose.yaml -f compose.verify.yaml run --build --rm benchmark-test
+
+browser:
+  extends: .compose
+  stage: browser
+  script:
+    - docker compose up -d --build --wait
+    - docker compose -f compose.yaml -f compose.verify.yaml run --build --rm browser-test

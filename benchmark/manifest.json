@@ -1,0 +1,381 @@
+{
+  "schema_version": 1,
+  "scenarios": [
+    {
+      "id": "api-order-id",
+      "category": "api",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "108499dd7d888fdc086be1701b603ba8ddbfbc52",
+      "expected_findings": [
+        {
+          "classification": "confirmed_runtime_or_test_regression",
+          "description": "The released storefront loses order_id."
+        }
+      ],
+      "oracle": {
+        "name": "storefront-identifier",
+        "base": "identifier:ok",
+        "candidate": "identifier:missing"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "app.py",
+          "line": 12,
+          "contains": "order_id: int"
+        },
+        {
+          "revision": "candidate",
+          "path": "app.py",
+          "line": 12,
+          "contains": "    id: int"
+        }
+      ]
+    },
+    {
+      "id": "api-remove-total",
+      "category": "api",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "58fef735855989c29b414677436633b781982ed5",
+      "expected_findings": [
+        {
+          "classification": "confirmed_runtime_or_test_regression",
+          "description": "The released storefront loses total_cents."
+        }
+      ],
+      "oracle": {
+        "name": "storefront-total",
+        "base": "total:ok",
+        "candidate": "total:missing"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "app.py",
+          "line": 14,
+          "contains": "total_cents: int"
+        },
+        {
+          "revision": "candidate",
+          "path": "app.py",
+          "line": 26,
+          "contains": "return OrderResponse"
+        }
+      ]
+    },
+    {
+      "id": "api-total-string",
+      "category": "api",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "306c9beb304bf5c15faebff44cb71903fa65ac4d",
+      "expected_findings": [
+        {
+          "classification": "confirmed_runtime_or_test_regression",
+          "description": "The order total is serialized as a string."
+        }
+      ],
+      "oracle": {
+        "name": "storefront-total-type",
+        "base": "total:int",
+        "candidate": "total:str"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "app.py",
+          "line": 14,
+          "contains": "total_cents: int"
+        },
+        {
+          "revision": "candidate",
+          "path": "app.py",
+          "line": 14,
+          "contains": "total_cents: str"
+        }
+      ]
+    },
+    {
+      "id": "enum-rename",
+      "category": "api_enum",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "7c7ac8721f681a1753d08d3fe9c9f2981786db27",
+      "expected_findings": [
+        {
+          "classification": "confirmed_runtime_or_test_regression",
+          "description": "The released storefront no longer receives paid."
+        }
+      ],
+      "oracle": {
+        "name": "storefront-paid-status",
+        "base": "status:paid",
+        "candidate": "status:completed"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "consumer/storefront.ts",
+          "line": 5,
+          "contains": "paid:"
+        },
+        {
+          "revision": "candidate",
+          "path": "app.py",
+          "line": 27,
+          "contains": "status=\"completed\""
+        }
+      ]
+    },
+    {
+      "id": "enum-addition",
+      "category": "api_enum",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "05740a01176218d60df784979d4b98ec5629d1c3",
+      "expected_findings": [
+        {
+          "classification": "confirmed_static_or_contract_violation",
+          "description": "The exhaustive storefront status mapping omits refunded."
+        }
+      ],
+      "oracle": {
+        "name": "compile-storefront",
+        "base": "compiles",
+        "candidate": "TS2741"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "consumer/storefront.ts",
+          "line": 3,
+          "contains": "Record<OrderStatus"
+        },
+        {
+          "revision": "candidate",
+          "path": "consumer/types.ts",
+          "line": 1,
+          "contains": "\"refunded\""
+        }
+      ]
+    },
+    {
+      "id": "function-signature",
+      "category": "code_contract",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "62b8b17239ff806ef25f7940ef25fac11c4f8545",
+      "expected_findings": [
+        {
+          "classification": "confirmed_runtime_or_test_regression",
+          "description": "The paid dispatch worker calls task_label without the new carrier argument."
+        }
+      ],
+      "oracle": {
+        "name": "dispatch-paid-order",
+        "base": "dispatch:ok",
+        "candidate": "dispatch:missing-carrier"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "worker.py",
+          "line": 11,
+          "contains": "task_label(row[0])"
+        },
+        {
+          "revision": "candidate",
+          "path": "worker.py",
+          "line": 4,
+          "contains": "carrier: str"
+        }
+      ]
+    },
+    {
+      "id": "ts-contract",
+      "category": "code_contract",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "592fea7683a8a8f4a49b721425c9903da4fdf71f",
+      "expected_findings": [
+        {
+          "classification": "confirmed_static_or_contract_violation",
+          "description": "Storefront arithmetic is invalid after total_cents becomes a string."
+        }
+      ],
+      "oracle": {
+        "name": "compile-storefront",
+        "base": "compiles",
+        "candidate": "TS2362"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "consumer/storefront.ts",
+          "line": 11,
+          "contains": "order.total_cents / 100"
+        },
+        {
+          "revision": "candidate",
+          "path": "consumer/types.ts",
+          "line": 6,
+          "contains": "total_cents: string"
+        }
+      ]
+    },
+    {
+      "id": "db-column-rename",
+      "category": "database",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "f0d3546639f63a8be991eb88ecbdd330cd44ba81",
+      "expected_findings": [
+        {
+          "classification": "confirmed_runtime_or_test_regression",
+          "description": "The released worker query references the removed total_cents column."
+        }
+      ],
+      "oracle": {
+        "name": "dispatch-paid-order",
+        "base": "dispatch:ok",
+        "candidate": "dispatch:42703:total_cents"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "worker.py",
+          "line": 10,
+          "contains": "SELECT id, total_cents"
+        },
+        {
+          "revision": "candidate",
+          "path": "migrations/002_rename_total.sql",
+          "line": 1,
+          "contains": "RENAME COLUMN"
+        }
+      ]
+    },
+    {
+      "id": "db-constraint",
+      "category": "database",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "bdada9351dbb9d2950b2839fd6b40781d44a5d74",
+      "expected_findings": [
+        {
+          "classification": "confirmed_runtime_or_test_regression",
+          "description": "The new constraint rejects an existing paid order during upgrade."
+        }
+      ],
+      "oracle": {
+        "name": "upgrade-paid-order",
+        "base": "upgrade:ok",
+        "candidate": "upgrade:23514:orders_status"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "migrations/001_orders.sql",
+          "line": 5,
+          "contains": "'paid'"
+        },
+        {
+          "revision": "candidate",
+          "path": "migrations/002_restrict_status.sql",
+          "line": 2,
+          "contains": "ADD CONSTRAINT"
+        }
+      ]
+    },
+    {
+      "id": "safe-refactor",
+      "category": "refactor",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "42083ef2cb91888bc9ff30d3c43682972c1920b5",
+      "expected_findings": [
+        {
+          "classification": "disproven_hypothesis",
+          "description": "Extracting order IDs preserves dispatch behavior under the published checks."
+        }
+      ],
+      "oracle": {
+        "name": "released-behavior",
+        "base": "compiles",
+        "candidate": "compiles"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "worker.py",
+          "line": 11,
+          "contains": "task_label(row[0])"
+        },
+        {
+          "revision": "candidate",
+          "path": "worker.py",
+          "line": 12,
+          "contains": "return [task_label(order_id)"
+        }
+      ]
+    },
+    {
+      "id": "format-only",
+      "category": "formatting",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "cfcddbe64c84e7d2dbfe94c42b809d45bb8a8403",
+      "expected_findings": [
+        {
+          "classification": "disproven_hypothesis",
+          "description": "Reformatting the query call leaves the observed behavior intact."
+        }
+      ],
+      "oracle": {
+        "name": "released-behavior",
+        "base": "compiles",
+        "candidate": "compiles"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "store.py",
+          "line": 13,
+          "contains": "(order_id,)"
+        },
+        {
+          "revision": "candidate",
+          "path": "store.py",
+          "line": 14,
+          "contains": "(order_id,),"
+        }
+      ]
+    },
+    {
+      "id": "partner-reference",
+      "category": "incomplete_evidence",
+      "base": "ca2c62293043a93af765c69fac560b77a980af4f",
+      "candidate": "2c7c5c25319407fbe28fe8ea24f122f2236e9c50",
+      "expected_findings": [
+        {
+          "classification": "confirmed_static_or_contract_violation",
+          "description": "The published and served PartnerOrder schemas remove the required reference field."
+        },
+        {
+          "classification": "potential_unverified_impact",
+          "description": "PartnerOrder removes reference. The impact on partner binaries is unverified."
+        }
+      ],
+      "oracle": {
+        "name": "published-partner-contract",
+        "base": "partner:reference",
+        "candidate": "partner:field-removed"
+      },
+      "sources": [
+        {
+          "revision": "base",
+          "path": "app.py",
+          "line": 19,
+          "contains": "reference: str"
+        },
+        {
+          "revision": "candidate",
+          "path": "app.py",
+          "line": 19,
+          "contains": "tracking_ref: str"
+        }
+      ]
+    }
+  ]
+}

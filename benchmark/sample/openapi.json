@@ -1,0 +1,32 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Market Orders", "version": "1.0"},
+  "paths": {
+    "/orders/{order_id}": {
+      "parameters": [{"name": "order_id", "in": "path", "required": true, "schema": {"type": "integer"}}],
+      "get": {"responses": {"200": {"description": "Order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderResponse"}}}}, "404": {"description": "Missing order"}}}
+    },
+    "/partner/orders/{order_id}": {
+      "parameters": [{"name": "order_id", "in": "path", "required": true, "schema": {"type": "integer"}}],
+      "get": {"responses": {"200": {"description": "Partner order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PartnerOrder"}}}}, "404": {"description": "Missing order"}}}
+    }
+  },
+  "components": {
+    "schemas": {
+      "OrderResponse": {
+        "type": "object",
+        "required": ["order_id", "status", "total_cents"],
+        "properties": {
+          "order_id": {"type": "integer"},
+          "status": {"type": "string", "enum": ["pending", "paid", "shipped"]},
+          "total_cents": {"type": "integer"}
+        }
+      },
+      "PartnerOrder": {
+        "type": "object",
+        "required": ["order_id", "reference"],
+        "properties": {"order_id": {"type": "integer"}, "reference": {"type": "string"}}
+      }
+    }
+  }
+}

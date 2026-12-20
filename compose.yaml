@@ -1,0 +1,122 @@
+name: change-impact-tribunal
+
+x-backend: &backend
+  build:
+    context: ./backend
+    target: runtime
+  image: change-impact-tribunal/backend:local
+
+x-database-env: &database-env
+  TRIBUNAL_DATABASE_HOST: db
+  TRIBUNAL_FRONTEND_PORT: ${TRIBUNAL_FRONTEND_PORT:-3000}
+  TRIBUNAL_BACKEND_PORT: ${TRIBUNAL_BACKEND_PORT:-8000}
+  TRIBUNAL_ALLOW_REGISTRATION: ${TRIBUNAL_ALLOW_REGISTRATION:-true}
+  TRIBUNAL_SECURE_COOKIES: ${TRIBUNAL_SECURE_COOKIES:-false}
+
+services:
+  db-secret:
+    <<: *backend
+    user: "0:0"
+    command:
+      - python
+      - -c
+      - |
+        import os, secrets
+        from pathlib import Path
+        path = Path("/run/tribunal-db/password")
+        if not path.exists():
+            os.umask(0o222)
+            temporary = path.with_suffix(".tmp")
+            temporary.unlink(missing_ok=True)
+            temporary.write_text(secrets.token_urlsafe(48))
+            temporary.replace(path)
+    volumes:
+      - db-secret:/run/tribunal-db
+    network_mode: none
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tribunal
+      POSTGRES_USER: tribunal
+      POSTGRES_PASSWORD_FILE: /run/tribunal-db/password
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - db-secret:/run/tribunal-db:ro
+    depends_on:
+      db-secret:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U tribunal -d tribunal"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [data]
+    restart: unless-stopped
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    environment: *database-env
+    volumes:
+      - db-secret:/run/tribunal-db:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data]
+  api:
+    <<: *backend
+    environment: *database-env
+    ports:
+      - "127.0.0.1:${TRIBUNAL_BACKEND_PORT:-8000}:8000"
+    volumes:
+      - db-secret:/run/tribunal-db:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [web, data]
+    restart: unless-stopped
+  worker:
+    <<: *backend
+    command: ["python", "-m", "tribunal.worker"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time; assert time.time() - os.stat('/tmp/tribunal-worker-heartbeat').st_mtime < 10"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    environment: *database-env
+    volumes:
+      - db-secret:/run/tribunal-db:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [data]
+    restart: unless-stopped
+  frontend:
+    build:
+      context: ./frontend
+      target: runtime
+    ports:
+      - "127.0.0.1:${TRIBUNAL_FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [web]
+    restart: unless-stopped
+
+networks:
+  web:
+  data:
+    internal: true
+
+volumes:
+  db-data:
+  db-secret:
